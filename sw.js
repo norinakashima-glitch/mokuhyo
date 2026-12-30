@@ -1,5 +1,5 @@
 /* 電波がないときも画面を開けるようにする。いつも新しいものを先にとり、だめなら端末のものを出す */
-var SHELL = 'mk-shell-v4';
+var SHELL = 'mk-shell-v5';
 var FILES = ['./', './index.html', './backend.js', './manifest.webmanifest', './icons/icon-192.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

@@ -9,8 +9,8 @@
   }
   var docs = {}, add = function (p, d) { docs[p] = d; };
   var kids = [['taro', 'たろう', 'a', false], ['hana', 'はなこ', 'b', true]];
-  add('kids/taro', { name: 'たろう', order: 1, theme: 'a', simple: false, lang: 'both', apex: 'あこがれの先輩みたいに、力強く踊る', dailyText: '読みアプリ', dailyCount: 5, dailyFrom: '', auto: true, insta: { every: 2, posts: 2, goal: 300, due: '2027-12-31', show: '1' } });
-  add('kids/hana', { name: 'はなこ', order: 2, theme: 'b', simple: true, lang: 'both', apex: '', dailyText: 'よみアプリ', dailyCount: 5, dailyFrom: '2027-04-01' });
+  add('kids/taro', { name: 'たろう', order: 1, theme: 'a', simple: false, apex: 'あこがれの先輩みたいに、力強く踊る', dailyText: '読みアプリ', dailyCount: 5, dailyFrom: '', auto: true, insta: { every: 2, posts: 2, goal: 300, due: '2027-12-31', show: '1' } });
+  add('kids/hana', { name: 'はなこ', order: 2, theme: 'b', simple: true, apex: '', dailyText: 'よみアプリ', dailyCount: 5, dailyFrom: '2027-04-01' });
   add('areas/taro-hobby', { kid: 'taro', kind: 'hobby', label: 'しゅみ：ダンス', goal: '1月の自分より、かっこよく踊る', sign: '同じ曲を踊った動画を見くらべる' });
   add('areas/taro-study', { kid: 'taro', kind: 'study', label: '学習：英語', goal: '好きな本を、自分で読む', sign: '1冊、さいごまで読めた' });
   add('areas/taro-new', { kid: 'taro', kind: 'new', label: '新しいちょうせん', goal: 'はじめてのことを、ひとつ始める', sign: '始めたらOK' });
@@ -49,21 +49,11 @@
     var b = document.createElement('div');
     b.style.cssText = 'background:#151a3d;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:14px';
     b.innerHTML = '<strong style="flex:1 1 260px">おためし版：何を押しても、記録には残りません。開きなおすと元にもどります。</strong>' +
-      '<label>この日のつもりで見る <input id="mk-day" type="date" min="2026-12-01" max="2027-12-31"></label>' +
-      '<label>ことば <select id="mk-lang"><option value="ja">日本語</option><option value="both">見出しに英語</option><option value="en">English</option></select></label>';
+      '<label>この日のつもりで見る <input id="mk-day" type="date" min="2026-12-01" max="2027-12-31"></label>';
     b.querySelectorAll('input,select').forEach(function (x) { x.style.cssText = 'font-size:16px;min-height:44px;border:0;border-radius:10px;padding:6px 10px;background:#fff;color:#151a3d'; });
     document.body.prepend(b);
-    var i = b.querySelector('#mk-day'), l = b.querySelector('#mk-lang'), n = new Date();
+    var i = b.querySelector('#mk-day'), n = new Date();
     i.value = day || [n.getFullYear(), ('0' + (n.getMonth() + 1)).slice(-2), ('0' + n.getDate()).slice(-2)].join('-');
-    i.onchange = function () { if (i.value) { S.setItem('mkd_day', i.value); S.setItem('mkd_lang', l.value); location.reload(); } };
-    var put = function (v) {
-      window.claude.use('db').then(function (db) {
-        var off = false;
-        db.collection('kids').onSnapshot(function (s) { if (off || !s.docs.length) return; off = true; s.docs.forEach(function (k) { db.doc('kids/' + k.id).update({ lang: v }); }); });
-      });
-    };
-    l.value = S.getItem('mkd_lang') || 'both';
-    if (l.value !== 'both' || real) put(l.value);
-    l.onchange = function () { S.setItem('mkd_lang', l.value); put(l.value); };
+    i.onchange = function () { if (i.value) { S.setItem('mkd_day', i.value); location.reload(); } };
   });
 })();

@@ -1,7 +1,9 @@
 /* 保存先（Apps Script）とのやりとり。画面（index.html）からは claude.use('db') と claude.use('assets') の形で使う。
    端末にも同じ内容を持ち、つながらないときの変更は「あとで送る箱」に入れておく */
 (function () {
-  var K = { cfg: 'mk_config', docs: 'mk_docs', rev: 'mk_rev', box: 'mk_box' };
+  // おためし版（demo.html）：何をしても送らず、端末にも残さない。保存する場所も本番と分ける
+  var DEMO = window.MK_DEMO || null, PRE = DEMO ? 'mkd_' : 'mk_';
+  var K = { cfg: PRE + 'config', docs: PRE + 'docs', rev: PRE + 'rev', box: PRE + 'box' };
   function load(k, f) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : f; } catch (e) { return f; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 端末がいっぱいでも画面は動かす */ } }
 
@@ -12,7 +14,7 @@
     var old = load(K.cfg, null);
     if (!old || old.url !== u) [K.docs, K.rev, K.box].forEach(function (x) { localStorage.removeItem(x); });
     save(K.cfg, { url: u, key: k });
-    if (c) localStorage.setItem('kid', c);
+    if (c) localStorage.setItem((DEMO ? PRE : '') + 'kid', c);
     return true;
   }
   // iPhone は、ホーム画面のアプリと Safari で保存場所が別になる。Safari で開いている間はリンクを残し、
@@ -23,9 +25,10 @@
     else history.replaceState(null, '', location.pathname + location.search);
   }
 
-  var cfg = load(K.cfg, null), docs = load(K.docs, {}), rev = load(K.rev, 0), box = load(K.box, []);
-  var subs = [], busy = null, timer = 0, ready = rev > 0, photos = {};
-  var MK = window.MK = { lost: 'この端末は、まだ設定されていません。おうちの人に、設定の QRコードを出してもらってください。', changed: function () {} };
+  var cfg = load(K.cfg, null), docs = load(K.docs, {}), rev = load(K.rev, 0), box = DEMO ? [] : load(K.box, []);
+  if (DEMO && !cfg) docs = DEMO.docs;
+  var subs = [], busy = null, timer = 0, ready = rev > 0 || !!(DEMO && !cfg), photos = {};
+  var MK = window.MK = { lost: 'この端末は、まだ設定されていません。おうちの人に、設定の QRコードを出してもらってください。', changed: function () {}, pre: DEMO ? PRE : '', real: !!cfg };
 
   function api(action, extra, ms) {
     var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, ms || 25000);
@@ -77,11 +80,12 @@
   function sync(action) {
     if (!cfg) return Promise.resolve();
     if (busy) return busy;
-    var sent = box.slice(0, 50);
+    var sent = DEMO ? [] : box.slice(0, 50);
+    if (DEMO) action = 'sync';
     busy = api(sent.length ? 'write' : action || 'sync', sent.length ? { ops: sent, since: rev } : { since: rev }).then(function (d) {
       if (sent.length) { box = box.slice(sent.length); save(K.box, box); }
       take(d); busy = null; emit();
-      if (box.length) return sync();
+      if (box.length && !DEMO) return sync();
     }).catch(function (e) {
       busy = null; failed = true;
       if (sent.length && /^(bad-op|too-large)$/.test(e.message)) { box = box.slice(sent.length); save(K.box, box); emit(); note('保存できない内容がありました。もう一度入れてください'); return; }
@@ -91,7 +95,8 @@
     return busy;
   }
   function push(o) {
-    box.push(o); save(K.box, box); emit();
+    box.push(o); if (DEMO) { emit(); return Promise.resolve(); }
+    save(K.box, box); emit();
     clearTimeout(timer); timer = setTimeout(function () { sync(); }, 400);
     return Promise.resolve();
   }
@@ -116,7 +121,10 @@
     photos[id] = URL.createObjectURL(blob);
     if (window.caches) caches.open('mk-photos').then(function (c) { return c.put('./photo/' + id, new Response(blob)); }).catch(function () {});
   }
-  var assets = {
+  var made = 0, assets = DEMO ? {
+    upload: function (blob) { var id = 'demo' + (++made); photos[id] = URL.createObjectURL(blob); return Promise.resolve({ id: id }); },
+    delete: function () { return Promise.resolve(); }
+  } : {
     upload: function (blob) { return b64(blob).then(function (d) { return api('photoPut', { data: d }, 60000); }).then(function (d) { keep(d.id, blob); return { id: d.id }; }); },
     delete: function (id) { return api('photoDel', { id: id }); }
   };
@@ -134,10 +142,10 @@
     return photos[id] || 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
   };
 
-  window.claude = { use: function (n) { return Promise.resolve(!cfg ? null : n === 'db' ? db : n === 'assets' ? assets : null); } };
+  window.claude = { use: function (n) { return Promise.resolve(!cfg && !DEMO ? null : n === 'db' ? db : n === 'assets' ? assets : null); } };
 
   // まだ設定がないとき：QRコードのほかに、設定リンクを貼っても入れるようにする
-  if (!cfg) {
+  if (!cfg && !DEMO) {
     var f = document.createElement('form');
     f.style.cssText = 'max-width:480px;margin:12px auto;padding:0 16px;display:grid;gap:10px';
     f.innerHTML = '<label for="mk-link" style="font-weight:700">設定リンクを貼る（おうちの人）</label><input id="mk-link" type="text" autocomplete="off" spellcheck="false" style="min-height:44px;font-size:16px;padding:8px 12px;border:2px solid currentColor;border-radius:12px;width:100%"><button class="on">この端末で使う</button><p role="alert" style="margin:0;font-weight:700"></p>';

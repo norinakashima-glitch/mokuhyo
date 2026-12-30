@@ -36,11 +36,11 @@ button{background:#d42a1c;color:#fff;border:0;font-weight:700;cursor:pointer}:fo
     fetch(u, { method: 'POST', body: JSON.stringify({ key: k, action: 'ping' }) }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) { $('msg').textContent = d.error === 'bad-key' ? 'アクセスキーがちがいます。' : 'エラー：' + d.error; return; }
       $('msg').textContent = 'つながりました。使う子の QR コードを読んでください。';
-      d.kids.forEach(function (x) {
-        var link = base + '#u=' + encodeURIComponent(u) + '&k=' + encodeURIComponent(k) + '&c=' + encodeURIComponent(x.id);
+      d.kids.map(function (x) { return { id: x.id, name: x.name + 'の端末', page: '' }; }).concat([{ id: '', name: 'おためし（本物の内容を見るだけ。何をしても記録に残りません）', page: 'demo.html' }]).forEach(function (x) {
+        var link = base + x.page + '#u=' + encodeURIComponent(u) + '&k=' + encodeURIComponent(k) + (x.id ? '&c=' + encodeURIComponent(x.id) : '');
         var q = qrcode(0, 'M'); q.addData(link); q.make();
         var b = document.createElement('div'), h = document.createElement('strong'), s = document.createElement('div'), c = document.createElement('button');
-        b.className = 'q'; h.textContent = x.name + 'の端末'; s.innerHTML = q.createSvgTag(6, 2); c.textContent = 'リンクをコピー';
+        b.className = 'q'; h.textContent = x.name; s.innerHTML = q.createSvgTag(6, 2); c.textContent = 'リンクをコピー';
         c.onclick = function () { navigator.clipboard.writeText(link).then(function () { c.textContent = 'コピーしました'; }); };
         b.append(h, s, c); $('out').append(b);
       });

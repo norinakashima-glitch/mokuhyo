@@ -37,7 +37,7 @@ header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:max(1
 #msg,#edn{max-width:1240px;margin:auto;padding:10px max(16px,3vw) 0;font-weight:700}
 </style>
 <header><div id="kids" role="group" aria-label="だれの山"></div><button id="edit" data-a="edit" aria-pressed="false">編集する</button></header>
-<p id="msg" role="status">よみこみ中です…</p><p id="edn" hidden>編集中です。「なおす」や「足す」を押すと変えられます。習い事は下の「1週間の流れ」で、曜日を押して動かせます。</p>
+<p id="msg" role="status">よみこみ中です…</p><p id="edn" hidden>編集中です。「なおす」を押すと変えられます。習い事は下の「1週間の流れ」で、曜日を押して動かせます。</p>
 <style>
 main{display:grid;gap:18px;padding-block:14px 48px}
 @media(min-width:740px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.w{grid-column:1/-1}}
@@ -73,16 +73,20 @@ main{display:grid;gap:18px;padding-block:14px 48px}
 #ar .g{font-size:20px;font-weight:900;line-height:1.4}
 .seed{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}.seed>p{grid-column:1/-1}.seed .hd{justify-content:start}.seed .hd button{width:auto}.sr{display:flex;gap:6px}.sr .pen{width:auto;flex:none}.ph{word-break:keep-all;overflow-wrap:anywhere}.seed button{text-align:left;width:100%}.seed .sub{display:block;font-weight:500}.seed .on .sub{color:inherit}
 </style>
-<div class="w" id="ar"></div>
+<section class="w" id="goals"><div class="hd" id="gh" style="margin-bottom:12px"></div><div id="ar"></div></section>
 <style>
 .rv{display:grid;gap:12px}.rv>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.rv>div>span{flex:1 1 130px;font-weight:700}
 .mk{min-width:56px;font-weight:900}
+#ig{gap:16px}.ig{display:grid;gap:18px 32px}@media(min-width:740px){.ig{grid-template-columns:repeat(2,minmax(0,1fr))}}.ig>div{display:grid;gap:10px;align-content:start}.ig .row{display:flex;flex-wrap:wrap;gap:8px}
+.bar{height:16px;border-radius:8px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;background:var(--ac);border-radius:8px}
+.hist{display:flex;align-items:flex-end;gap:4px;height:64px}.hist i{flex:1 1 0;max-width:36px;min-height:4px;background:var(--mt);border-radius:6px 6px 0 0}
 #sheet{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px}#sheet i{aspect-ratio:1;border-radius:50%;box-shadow:inset 0 0 0 3px var(--soft)}
 #sheet .s{box-shadow:none;background:var(--ac)}#sheet .s:nth-child(3n){background:var(--mt)}#sheet .s:nth-child(4n+1){border-radius:32%;background:var(--far)}
 .num{font-size:44px;font-weight:900;line-height:1}
 #ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}#ph figure{margin:0}#ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;display:block;background:var(--soft)}
 label.up{display:inline-flex;align-items:center;min-height:44px;border-radius:14px;padding:8px 16px;font-weight:700;background:var(--ac);color:var(--on);cursor:pointer}label.up:focus-within{outline:4px solid var(--ink)}label.up input{position:absolute;opacity:0;width:1px;height:1px}
 </style>
+<section class="c w" id="ig"></section>
 <section class="c" id="rev"></section><section class="c" id="stk"></section><section class="c w" id="alb"></section>
 </main>
 <style>
@@ -135,6 +139,11 @@ const plan=i=>D.week.find(x=>x.id===K+'-'+i)||{};
 const lsn=()=>mine('lessons').sort((a,b)=>(a.order||0)-(b.order||0)||(a.id<b.id?-1:1)),wk=s=>{const[a,b,c]=s.split('-').map(Number);return Math.floor((Date.UTC(a,b-1,c)/864e5+3)/7)},
  les=d=>{const i=dow(d);return lsn().filter(l=>(l.days||[]).includes(i)&&(+l.every!==2||!l.from||(wk(d)-wk(l.from))%2===0)).map(l=>({n:l.name,t:(l.times||[])[i]||''})).sort((a,b)=>(a.t||'99')<(b.t||'99')?-1:1)},
  lt=x=>(x.t?x.t.split('-')[0]+' ':'')+x.n;
+// インスタ：投稿のペース（1=毎週 2=2週に1回 4=毎月）ごとに区切って数える
+const ig=()=>({every:1,posts:1,goal:0,due:'',show:'1',...(kid().insta||{})}),igSet=()=>!!kid().insta,
+ per=(d,g=ig())=>+g.every===4?d.slice(0,7):Math.floor((wk(d)-wk(YEAR+'-01-01'))/(+g.every||1)),
+ igCount=()=>{const g=ig(),c={};mine('logs').forEach(l=>{if(l.ig)c[per(l.date,g)]=(c[per(l.date,g)]||0)+l.ig});return c},
+ fols=()=>mine('logs').filter(l=>l.fol!==undefined).sort((a,b)=>a.date<b.date?-1:1);
 const daily=d=>{const k=kid();return k.dailyText&&(!k.dailyFrom||d>=k.dailyFrom)?k:null};
 
 const LF=m=>m===3||m===11;
@@ -178,24 +187,33 @@ function render(){
 
   const ev=mine('events').sort((a,b)=>(a.day||99)-(b.day||99)),er=e=>`<div class="hd" style="flex-wrap:nowrap;align-items:flex-start"><div><b>${e.day?esc(e.month+'/'+e.day)+'　':''}${esc(e.title)}</b>${e.note?`<p class="sub">${esc(e.note)}</p>`:''}</div><div style="display:flex;gap:6px;flex:none">${e.flag?`<button data-a="flag" data-id="${esc(e.id)}" class="${e.done?'on':''}" aria-pressed="${!!e.done}">${e.done?t('出た！','でた！','Done!'):t('出たら押す','でたら おす','Tap when done')}</button>`:''}${pen('eev',e.id,e.title+'をなおす')}</div></div>`;
   const inM=ev.filter(e=>e.month===m),tbd=ev.filter(e=>!e.month);
-  $('mon').innerHTML=`<div class="hd"><h2>${h(m+'月の予定',m+'がつの よてい',EM[m-1]+' plans')}</h2>${ed?`<button class="pen" data-a="aev">足す</button>`:''}</div>${inM.map(er).join('')||`<p class="sub">${t('まだ空いています。近づいたら書こう','まだ あいてるよ。ちかづいたら かこう','Nothing yet. Add plans as it gets closer')}</p>`}${tbd.length?`<p class="sub" style="font-weight:700">${t('日にちはまだ','日にちは まだ','Date to be decided')}</p>${tbd.map(er).join('')}`:''}`;
+  $('mon').innerHTML=`<div class="hd"><h2>${h(m+'月の予定',m+'がつの よてい',EM[m-1]+' plans')}</h2><button data-a="aev">${t('予定を足す','よていを たす','Add a plan')}</button></div><p class="sub">${t('山の「2月」などを押すと、その月に切りかわります','やまの「2月」などを おすと、その月に かわるよ','Tap a month on the mountain to see it')}</p>${inM.map(er).join('')||`<p class="sub">${t('まだ空いています。近づいたら書こう','まだ あいてるよ。ちかづいたら かこう','Nothing yet. Add plans as it gets closer')}</p>`}${tbd.length?`<p class="sub" style="font-weight:700">${t('日にちはまだ','日にちは まだ','Date to be decided')}</p>${tbd.map(er).join('')}`:''}`;
 
   const mo=(()=>{const[a,b,c]=now.split('-').map(Number);return i=>ymd(new Date(a,b-1,c-dow(now)+i))})();
   $('week').innerHTML=`<div class="hd"><h2>${h('1週間の流れ','1しゅうかんの ながれ','My week')}</h2><span class="sub">${t('曜日を押すと、その日の分をつけられます','ようびを おすと、その日の ぶんを つけられるよ','Tap a day to check it off')}</span></div><div id="days">${WD.map((w,i)=>{const p=plan(i),x=mo(i),l=log(x);return `<div><button class="d ${x===d?'now':''} ${l.task||l.full?'on':''}" data-a="day" data-id="${x}" aria-label="${w}曜日">${wd(i)}</button><div><span class="sub">${les(x).map(y=>`<span style="display:block">${esc(lt(y))}</span>`).join('')||'—'}</span>${p.task?`<b>${esc((p.time?p.time+' ':'')+p.task)}</b>`:''}</div>${pen('ewk',i,w+'曜日に家でやることをなおす')}</div>`}).join('')}</div>`+(ed?`<div class="ls"><h2>習い事</h2><p class="sub">曜日を押すと、つけたり外したりできます。時間は「時間・名前」から入れます。</p>${lsn().map(l=>`<div><div class="hd"><b>${esc(l.name)}</b>${pen('els',l.id,l.name+'の時間と名前','時間・名前')}</div><div class="dw">${WD.map((w,i)=>{const o=(l.days||[]).includes(i);return `<button data-a="lday" data-id="${esc(l.id)}" data-v="${i}" class="${o?'on':''}" aria-pressed="${o}" aria-label="${esc(l.name)} ${w}曜日">${w}</button>`}).join('')}</div><p class="sub">${(l.days||[]).map(i=>`${WD[i]} ${esc((l.times||[])[i]||'時間はまだ')}`).join('　')}${+l.every===2?'　隔週':''}</p></div>`).join('')}<button class="on" data-a="als">習い事を足す</button></div>`:'');
 
   const sd=mine('seeds').sort((a,b)=>(a.order||0)-(b.order||0)),ln=v=>D.areas.find(a=>a.id===K+'-'+v)||{};
+  $('gh').innerHTML=`<h2 style="font-size:24px">${h('3つの目標','3つの もくひょう','My goals')}</h2><button data-a="edit">${ed?'編集をおわる':t('目標をなおす','もくひょうを なおす','Edit goals')}</button>`;
   $('ar').innerHTML=KIND.map(v=>{const a=ln(v),pk=sd.filter(s=>s.picked),rest=sd.filter(s=>!s.picked);
    return `<section class="c"><div class="hd"><h2>${esc(a.label)}${lang()==='ja'?'':`<small lang="en">${EK[v]}</small>`}</h2>${pen('ear',v,a.label+'をなおす')}</div><p class="g ph">${wb(a.goal)}</p>${a.sign?`<p class="sub">${t('できたしるし','できた しるし',"I'll know I did it when")}：${esc(a.sign)}</p>`:''}`+
    (v==='new'?`<div class="seed">${pk.map(s=>`<button data-a="sdone" data-id="${esc(s.id)}" class="big ${s.done?'on':''}" aria-pressed="${!!s.done}"><i>${s.done?'✓':''}</i><span>${esc(s.title)}<span class="sub">${s.done?t('始めた！','はじめた！','Started!'):t('始めたら押そう','はじめたら おしてね','Tap when you start')}</span></span></button><div class="hd"><button class="pen" data-a="pick" data-id="${esc(s.id)}">${t('選びなおす','えらびなおす','Choose again')}</button>${penA('esd',s.id,s.title)}</div>`).join('')}
    ${pk.length&&!ed?'':`<p class="sub" style="font-weight:700">${t('例から選んでも、自分で書いてもOK','れいから えらんでも、じぶんで かいても いいよ','Pick an idea or write your own')}</p>${rest.map(s=>`<div class="sr"><button data-a="pick" data-id="${esc(s.id)}">${esc(s.title)}<span class="sub">${s.ex?t('例・','れい・','Idea: '):''}${esc(s.genre)}</span></button>${penA('esd',s.id,s.title)}</div>`).join('')}`}</div><button data-a="asd" style="justify-self:start">${t('自分で考えて足す','じぶんで かんがえて たす','Add my own idea')}</button>`:'')+`</section>`}).join('');
 
+  const g=ig();$('ig').hidden=g.show==='0'&&!ed;
+  if(!$('ig').hidden){const c=igCount()[per(d)]||0,F1=fols().filter(l=>l.date<=d),lf=F1[F1.length-1],mx=Math.max(1,...F1.map(l=>l.fol)),due=g.due?`${jd(g.due)}${t('までに','までに',' ')}`:'';
+   const span=+g.every===4?t('今月','こんげつ','this month'):+g.every===2?t('この2週間','この 2しゅうかん','these 2 weeks'):t('今週','こんしゅう','this week');
+   $('ig').innerHTML=`<div class="hd"><h2>${h('インスタ','インスタ','Instagram')}</h2>${igSet()?pen('eig',K,'インスタの目標'):''}</div>`+(!igSet()?`<p>${t('投稿のペースと、フォロワーの目標を決めよう','とうこうの ペースと、フォロワーの もくひょうを きめよう','Set your posting pace and follower goal')}</p><button class="on" data-a="eig" style="justify-self:start">${t('決める','きめる','Set it up')}</button>`:
+   `<div class="ig"><div><p style="font-weight:700">${t(span+'の投稿',span+'の とうこう','Posts '+span)}　${c}／${+g.posts}${t('回','かい','')}</p><div class="dots">${Array.from({length:Math.min(10,Math.max(+g.posts,c))},(_,i)=>`<i class="${i<c?'on':''}">${i<c?'✓':i+1}</i>`).join('')}</div><div class="row"><button class="on" data-a="igp" data-v="1">${t('投稿した','とうこう した','I posted')}</button>${(log(d).ig||0)>0?`<button data-a="igp" data-v="-1">${t('1つ取り消す','1つ もどす','Undo one')}</button>`:''}</div>${c>=g.posts?`<p style="font-weight:900;color:var(--ac)">${t('ペースどおり！','ペース どおり！','Right on pace!')}</p>`:''}</div>
+   <div><p style="font-weight:700">${t('フォロワー','フォロワー','Followers')}</p><p><span class="num">${lf?lf.fol.toLocaleString():'—'}</span> ${t('人','にん','')}</p>${g.goal?`<div class="bar" aria-hidden="true"><i style="width:${lf?Math.min(100,Math.round(lf.fol/g.goal*100)):0}%"></i></div><p class="sub">${lf&&lf.fol>=g.goal?t(g.goal.toLocaleString()+'人にとどいた！',g.goal.toLocaleString()+'にんに とどいた！','Reached '+g.goal.toLocaleString()+'!'):lang()==='en'?`${(g.goal-(lf?lf.fol:0)).toLocaleString()} to go until ${g.goal.toLocaleString()}${g.due?' by '+ed2(g.due):''}`:`${t('目標：','もくひょう：')}${esc(due)}${g.goal.toLocaleString()}${t('人。','にん。')}${lf?t('あと','あと ')+(g.goal-lf.fol).toLocaleString()+t('人','にん'):''}`}</p>`:''}
+   ${F1.length>1?`<div class="hist" role="img" aria-label="フォロワーのうつりかわり ${F1.slice(-12).map(l=>l.fol).join('、')}">${F1.slice(-12).map(l=>`<i style="height:${Math.round(l.fol/mx*100)}%"></i>`).join('')}</div>`:''}<div class="row"><button data-a="igf">${lf&&per(lf.date)===per(d)?t('人数を入れなおす','にんずうを いれなおす','Update the number'):t(span+'の人数を入れる',span+'の にんずうを いれる','Enter the number for '+span)}</button></div></div></div>`)}
+
   const R=D.reviews.find(r=>r.id===`${K}-${YEAR}-${pad(m)}`)||{},mk=R.marks||{},ops=k.simple?[['o',t('','またやりたい','Again!')],['x',t('','ちがうのが いい','Something else')]]:[['o','○'],['t','△'],['x','×']];
   $('rev').innerHTML=`<div class="hd"><h2>${h(m+'月のふりかえり',m+'がつの ふりかえり',EM[m-1]+' review')}</h2></div>`+(m>curM()?`<p class="sub">${t('この月が終わるころに、親子でつけます。','この月が おわるころに、いっしょに つけよう。',"Let's do this together at the end of the month.")}</p>`:
    `<p class="sub">${t('やり方は合っていた？ ×なら、来月はやり方を替えよう。','たのしかった？',"How did it go? If it's ×, try a different way next month.")}</p><div class="rv">${KIND.map(v=>`<div><span>${esc(ln(v).label)}</span>${ops.map(([o,s])=>`<button class="mk ${mk[v]===o?'on':''}" data-a="mark" data-id="${v}" data-v="${o}" aria-pressed="${mk[v]===o}" aria-label="${esc(ln(v).label)} ${{'○':'まる','△':'さんかく','×':'ばつ'}[s]||s}">${s}</button>`).join('')}</div>`).join('')}</div>${R.memo?`<p>${esc(R.memo)}</p>`:''}<button data-a="memo">${t('ひとこと書く','ひとこと かく','Write a note')}</button>`);
 
-  let s=0;mine('logs').forEach(l=>s+=(l.full?1:0)+(l.task?1:0));mine('events').forEach(e=>s+=e.flag&&e.done?3:0);sd.forEach(x=>s+=x.picked&&x.done?3:0);mine('reviews').forEach(r=>s+=KIND.every(v=>r.marks?.[v])?2:0);
+  let s=0;mine('logs').forEach(l=>s+=(l.full?1:0)+(l.task?1:0));mine('events').forEach(e=>s+=e.flag&&e.done?3:0);sd.forEach(x=>s+=x.picked&&x.done?3:0);mine('reviews').forEach(r=>s+=KIND.every(v=>r.marks?.[v])?2:0);if(igSet())s+=2*Object.values(igCount()).filter(c=>c>=g.posts).length;
   const on=s?((s-1)%30)+1:0;
-  $('stk').innerHTML=`<div class="hd"><h2>${h('シール','シール','Stickers')}</h2><span class="sub">${t((s?Math.ceil(s/30):1)+'枚めの台紙',(s?Math.ceil(s/30):1)+'まいめの だいし','Sheet '+(s?Math.ceil(s/30):1))}</span></div><p><span class="num">${s}</span> ${t('枚','まい','stickers')}</p><div id="sheet" aria-hidden="true">${Array.from({length:30},(_,i)=>`<i class="${i<on?'s':''}"></i>`).join('')}</div><p class="sub">${t('毎日の分と今日の分で1枚ずつ、旗と新しいことで3枚、ふりかえりで2枚','チェックで 1まい、はたと あたらしいことで 3まい、ふりかえりで 2まい','1 for each daily check, 3 for a flag or a new challenge, 2 for a monthly review')}</p>`;
+  $('stk').innerHTML=`<div class="hd"><h2>${h('シール','シール','Stickers')}</h2><span class="sub">${t((s?Math.ceil(s/30):1)+'枚めの台紙',(s?Math.ceil(s/30):1)+'まいめの だいし','Sheet '+(s?Math.ceil(s/30):1))}</span></div><p><span class="num">${s}</span> ${t('枚','まい','stickers')}</p><div id="sheet" aria-hidden="true">${Array.from({length:30},(_,i)=>`<i class="${i<on?'s':''}"></i>`).join('')}</div><p class="sub">${t('毎日の分と今日の分で1枚ずつ、旗と新しいことで3枚、ふりかえりとインスタのペース達成で2枚','チェックで 1まい、はたと あたらしいことで 3まい、ふりかえりと インスタの ペースで 2まい','1 for each daily check, 3 for a flag or a new challenge, 2 for a monthly review or keeping your Instagram pace')}</p>`;
 
   const ph=mine('photos').sort((a,b)=>a.at<b.at?1:-1);
   $('alb').innerHTML=`<div class="hd"><h2>${h('1年のアルバム','さくひんの アルバム','My album')}</h2>${assets?`<label class="up">${t('写真を足す','しゃしんを たす','Add a photo')}<input type="file" accept="image/*" id="aph" data-p="album"></label>`:''}</div>${ph.length?`<div id="ph">${ph.map(x=>`<figure>${/^[\w-]+$/.test(x.asset||'')?`<img loading="lazy" src="${src(x.asset)}" alt="${esc(x.title||'写真')}">`:''}<figcaption class="sub">${esc(jd(x.at.slice(0,10)))} ${esc(x.title||'')} ${pen('eph',x.id,'写真をなおす')}</figcaption></figure>`).join('')}</div>`:`<p class="sub">${t('舞台や練習の写真を足すと、12月に1年を見返せます。','つくったものを とっておくと、12がつに さくひんてんが できるよ。','Add photos now and look back on your year in December.')}</p>`}`;
@@ -210,22 +228,25 @@ const F={
  week:[['task','家でやること（空にすると休みの日）'],['time','はじめる時間（わかれば）','time']],
  ev:[['title','なにをする？','','req'],['month','月','month'],['day','日（わかれば）','number'],['time','時間（わかれば）','time'],['flag','種類','flag'],['note','メモ','area']],
  seed:[['title','なにを始める？','','req'],['genre','ジャンル']],
+ insta:[['every','投稿のペース','pace'],['posts','そのペースで、何回投稿する？','num'],['goal','フォロワーの目標（人。決めないなら空）','num'],['due','いつまでに（決めないなら空）','date'],['show','この欄','show']],fol:[['fol','いまのフォロワー（人）','num','req']],
  memo:[['memo','ひとこと','area']],photo:[['title','ひとこと']]};
 function open(s){spec=s;$('dt').textContent=s.title;$('hint').textContent=s.hint||'';$('hint').hidden=!s.hint;$('err').textContent='';$('ok').textContent=t('保存','ほぞん','Save');$('no').textContent=t('やめる','やめる','Cancel');$('rm').hidden=!s.del;$('rm').textContent='消す';
  $('fs').innerHTML=F[s.f].map(([k,l,ty])=>{const v=s.v[k]??'',i=`id="i-${k}"`;
   if(ty==='days')return `<fieldset class="dr"><legend>${l}</legend>${WD.map((w,n)=>{const[a='',b='']=((s.v.times||[])[n]||'').split('-');return `<div><label class="ck"><input type="checkbox" id="d-${n}" ${(s.v.days||[]).includes(n)?'checked':''}>${w}</label><input type="time" id="s-${n}" value="${esc(a)}" aria-label="${w}曜日 はじまり"><span>〜</span><input type="time" id="e-${n}" value="${esc(b)}" aria-label="${w}曜日 おわり"></div>`}).join('')}</fieldset>`;
-  return `<label>${l}${ty==='area'?`<textarea ${i} rows="2">${esc(v)}</textarea>`:ty==='month'?`<select ${i}><option value="0">まだ決まっていない</option>${P.map((_,n)=>`<option value="${n+1}" ${+v===n+1?'selected':''}>${n+1}月</option>`).join('')}</select>`:ty==='lang'?`<select ${i}>${[['ja','日本語'],['both','日本語（見出しに英語をそえる）'],['en','English']].map(([a,b])=>`<option value="${a}" ${(v||'ja')===a?'selected':''}>${b}</option>`).join('')}</select>`:ty==='every'?`<select ${i}><option value="1">毎週</option><option value="2" ${+v===2?'selected':''}>隔週（2週に1回）</option></select>`:ty==='flag'?`<select ${i}><option value="">行事・やること</option><option value="1" ${v?'selected':''}>挑戦の旗（出たら○）</option></select>`:`<input ${i} type="${ty||'text'}" ${ty==='number'?'min="1" max="31" inputmode="numeric"':''} value="${esc(v)}">`}</label>`}).join('');
+  return `<label>${l}${ty==='area'?`<textarea ${i} rows="2">${esc(v)}</textarea>`:ty==='month'?`<select ${i}><option value="0">まだ決まっていない</option>${P.map((_,n)=>`<option value="${n+1}" ${+v===n+1?'selected':''}>${n+1}月</option>`).join('')}</select>`:ty==='lang'?`<select ${i}>${[['ja','日本語'],['both','日本語（見出しに英語をそえる）'],['en','English']].map(([a,b])=>`<option value="${a}" ${(v||'ja')===a?'selected':''}>${b}</option>`).join('')}</select>`:ty==='pace'?`<select ${i}>${[[1,'毎週'],[2,'2週に1回'],[4,'毎月']].map(([a,b])=>`<option value="${a}" ${+v===a?'selected':''}>${b}</option>`).join('')}</select>`:ty==='show'?`<select ${i}><option value="1">出す</option><option value="0" ${v==='0'?'selected':''}>出さない</option></select>`:ty==='num'?`<input ${i} type="text" inputmode="numeric" autocomplete="off" value="${esc(v||'')}">`:ty==='every'?`<select ${i}><option value="1">毎週</option><option value="2" ${+v===2?'selected':''}>隔週（2週に1回）</option></select>`:ty==='flag'?`<select ${i}><option value="">行事・やること</option><option value="1" ${v?'selected':''}>挑戦の旗（出たら○）</option></select>`:`<input ${i} type="${ty||'text'}" ${ty==='number'?'min="1" max="31" inputmode="numeric"':''} value="${esc(v)}">`}</label>`}).join('');
  if(!$('dlg').open)$('dlg').showModal()}
 const vals=()=>Object.assign({},...F[spec.f].map(([k,,ty])=>ty==='days'?{days:WD.map((_,i)=>i).filter(i=>$('d-'+i).checked),times:WD.map((_,i)=>{const a=$('s-'+i).value,b=$('e-'+i).value;return a?a+'-'+(b||pad((+a.slice(0,2)+1)%24)+a.slice(2)):''})}:{[k]:$('i-'+k)?.value??''}));
 $('f').addEventListener('submit',async e=>{e.preventDefault();const s=spec,v=vals(),o={};
  for(const[k,,ty,r]of F[s.f]){
   if(ty==='days'){const bad=v.days.find(i=>{const[a,b]=v.times[i].split('-');return a&&b<=a});if(bad!==undefined){$('err').textContent=WD[bad]+'曜日のおわりの時間が、はじまりより前です';$('e-'+bad).focus();return}o.days=v.days;o.times=v.times;continue}
   const x=v[k].trim();if(r&&!x){$('err').textContent=s.f==='apex'?'なにか書いてみよう':'名前を入れてください';$('i-'+k).focus();return}
-  o[k]=ty==='number'||ty==='month'||ty==='every'?(+x||0):ty==='flag'?!!x:x}
+  if(ty==='num'){const q=x.normalize('NFKC').replace(/[,\s人]/g,'');if(!/^\d{0,9}$/.test(q)){$('err').textContent='数字で入れてください';$('i-'+k).focus();return}o[k]=+q||0;continue}
+  o[k]=ty==='number'||ty==='month'||ty==='every'||ty==='pace'?(+x||0):ty==='flag'?!!x:x}
  if(s.f==='lesson'&&o.every===2&&!o.from){$('err').textContent='隔週のときは、最初の日を入れてください';$('i-from').focus();return}
  if(s.f==='seed')o.ex=false;
  if(s.f==='daily')o.dailyCount=Math.min(10,Math.max(1,o.dailyCount||1));
- if(await put(s.col,s.id,o,s.base||{})){$('dlg').close();spec=null;toast('保存しました')}});
+ if(s.f==='insta')o.posts=Math.min(10,Math.max(1,o.posts||1));
+ if(await put(s.col,s.id,s.f==='insta'?{insta:o}:o,s.base||{})){$('dlg').close();spec=null;toast('保存しました')}});
 $('dlg').addEventListener('close',()=>{spec=null});
 
 async function photo(inp){const f=inp.files[0],to=inp.dataset.p,k=K;inp.value='';if(!f)return;toast('写真を送っています…');
@@ -245,6 +266,9 @@ const A={
  mark:e=>{const id=`${K}-${YEAR}-${pad(selM)}`,r=D.reviews.find(y=>y.id===id);put('reviews',id,{marks:{[e.id]:r?.marks?.[e.id]===e.v?'':e.v}},{kid:K,month:selM})},
  memo:()=>{const id=`${K}-${YEAR}-${pad(selM)}`;open({f:'memo',title:selM+'月のひとこと',col:'reviews',id,v:D.reviews.find(y=>y.id===id)||{},base:{kid:K,month:selM}})},
  eapex:()=>open({f:'apex',title:t('1年後の自分','1ねんごの わたし','Me in one year'),hint:t('だれみたいになりたい？ その人の、どこがかっこいい？ 思いつかなければ、あとで書いてもOK。','どんなことが できるように なってたい？ だれに みせたい？ おもいつかなければ、あとで いいよ。','Who do you want to be like? What is great about them? You can also do this later.'),col:'kids',id:K,v:kid()}),
+ eig:()=>open({f:'insta',title:'インスタの目標',hint:'フォロワーの数は、がんばっても思いどおりにならない時があります。シールは、投稿のペースを守れたときだけ出します。',col:'kids',id:K,v:ig()}),
+ igf:()=>{const d=cur();if(d>ymd(new Date()))return toast('まだ この日に なっていないよ');open({f:'fol',title:t('いまのフォロワー','いまの フォロワー','Followers now'),col:'logs',id:K+'-'+d,v:{fol:log(d).fol??''},base:{kid:K,date:d}})},
+ igp:e=>{const d=cur();if(d>ymd(new Date()))return toast('まだ この日に なっていないよ');put('logs',K+'-'+d,{ig:Math.max(0,(log(d).ig||0)+ +e.v)},{kid:K,date:d})},
  eday:()=>open({f:'daily',title:'毎日やること',col:'kids',id:K,v:kid()}),
  els:e=>open({f:'lesson',title:'習い事をなおす',col:'lessons',id:e.id,v:D.lessons.find(x=>x.id===e.id),del:1}),
  als:()=>open({f:'lesson',title:'習い事を足す',col:'lessons',id:K+'-'+Date.now(),v:{},base:{kid:K,days:[],order:99}}),

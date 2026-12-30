@@ -9,7 +9,7 @@
   }
   var docs = {}, add = function (p, d) { docs[p] = d; };
   var kids = [['taro', 'たろう', 'a', false], ['hana', 'はなこ', 'b', true]];
-  add('kids/taro', { name: 'たろう', order: 1, theme: 'a', simple: false, lang: 'both', apex: 'あこがれの先輩みたいに、力強く踊る', dailyText: '読みアプリ', dailyCount: 5, dailyFrom: '', auto: true });
+  add('kids/taro', { name: 'たろう', order: 1, theme: 'a', simple: false, lang: 'both', apex: 'あこがれの先輩みたいに、力強く踊る', dailyText: '読みアプリ', dailyCount: 5, dailyFrom: '', auto: true, insta: { every: 2, posts: 2, goal: 300, due: '2027-12-31', show: '1' } });
   add('kids/hana', { name: 'はなこ', order: 2, theme: 'b', simple: true, lang: 'both', apex: '', dailyText: 'よみアプリ', dailyCount: 5, dailyFrom: '2027-04-01' });
   add('areas/taro-hobby', { kid: 'taro', kind: 'hobby', label: 'しゅみ：ダンス', goal: '1月の自分より、かっこよく踊る', sign: '同じ曲を踊った動画を見くらべる' });
   add('areas/taro-study', { kid: 'taro', kind: 'study', label: '学習：英語', goal: '好きな本を、自分で読む', sign: '1冊、さいごまで読めた' });
@@ -40,6 +40,9 @@
     add('logs/taro-' + d, { kid: 'taro', date: d, n: n, full: n >= 5, task: d < now && !!tasks.taro[w] && i % 5 !== 3 });
     if (tasks.hana[w] && d < now && i % 4 !== 2) add('logs/hana-' + d, { kid: 'hana', date: d, task: true });
   }
+  [['2027-01-03', 1, 180], ['2027-01-12', 1, 186], ['2027-01-20', 1], ['2027-01-24', 1, 201], ['2027-02-02', 1], ['2027-02-07', 1, 214]].forEach(function (x) {
+    var k = 'logs/taro-' + x[0]; if (!docs[k]) return; docs[k].ig = x[1]; if (x[2]) docs[k].fol = x[2];
+  });
   window.MK_DEMO = { docs: docs };
 
   document.addEventListener('DOMContentLoaded', function () {

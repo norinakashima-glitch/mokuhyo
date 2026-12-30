@@ -11,13 +11,14 @@
 
 var TZ = 'Asia/Tokyo';
 var YEAR = 2027;
-var SH_SET = '設定', SH_DATA = 'データ', SH_LOG = 'きろく', SH_REV = 'ふりかえり', SH_CHA = 'ちょうせん';
+var SH_SET = '設定', SH_DATA = 'データ', SH_LOG = 'きろく', SH_REV = 'ふりかえり', SH_CHA = 'ちょうせん', SH_IG = 'インスタ';
 var COLS = ['kids', 'areas', 'week', 'lessons', 'events', 'logs', 'reviews', 'seeds', 'photos'];
 var CAL_COLS = ['kids', 'week', 'lessons', 'events'];
 var DATA_HEADERS = ['ID', '種類', '中身', '番号', '更新日時'];
 var LOG_HEADERS = ['日付', '曜日', 'なまえ', '毎日やること', '回数', '目標の回数', '全部できた', '家でやること', 'できた'];
 var REV_HEADERS = ['月', 'なまえ', '分野', '評価', 'ひとこと'];
 var CHA_HEADERS = ['なまえ', '種類', '内容', '月', '日', 'やった', 'メモ'];
+var IG_HEADERS = ['日付', 'なまえ', '投稿', 'フォロワー', 'フォロワーの目標'];
 var WD = ['月', '火', '水', '木', '金', '土', '日'];
 var CAL_DAYS = 56;       // 習い事と家でやることは、8週間先まで入れる
 var CAL_BATCH = 120;     // 1回に作る予定の上限（多すぎると Google に止められるため）
@@ -35,6 +36,7 @@ function setup() {
   sheet_(SH_LOG, LOG_HEADERS);
   sheet_(SH_REV, REV_HEADERS);
   sheet_(SH_CHA, CHA_HEADERS);
+  sheet_(SH_IG, IG_HEADERS);
 
   var seed = (typeof SEED !== 'undefined') ? SEED : { docs: {}, settings: {} };
   if (!Object.keys(load_().docs).length) {
@@ -326,9 +328,13 @@ function tables_(docs) {
   var kids = kids_(docs), name = {}, area = {}, mark = { o: '○', t: '△', x: '×' };
   kids.forEach(function (k) { name[k.id] = k; });
   list_(docs, 'areas').forEach(function (a) { area[a.id] = a.label; });
-  var logs = list_(docs, 'logs').filter(function (l) { return name[l.kid]; }).sort(function (a, b) {
+  var all = list_(docs, 'logs').filter(function (l) { return name[l.kid]; }).sort(function (a, b) {
     return a.date < b.date ? -1 : a.date > b.date ? 1 : (name[a.kid].order || 0) - (name[b.kid].order || 0);
-  }).map(function (l) {
+  });
+  var insta = all.filter(function (l) { return l.ig || l.fol !== undefined; }).map(function (l) {
+    return [l.date, name[l.kid].name, l.ig || 0, l.fol === undefined ? '' : l.fol, (name[l.kid].insta || {}).goal || ''];
+  });
+  var logs = all.filter(function (l) { return l.n !== undefined || l.task !== undefined; }).map(function (l) {
     var k = name[l.kid];
     return [l.date, WD[dow_(l.date)], k.name, l.n === undefined ? '' : k.dailyText || '', l.n === undefined ? '' : l.n,
       l.n === undefined ? '' : Number(k.dailyCount) || '', l.full ? '○' : '', l.what || '', l.task ? '○' : ''];
@@ -345,7 +351,7 @@ function tables_(docs) {
   }).concat(list_(docs, 'seeds').filter(function (s) { return s.picked && name[s.kid]; }).map(function (s) {
     return [name[s.kid].name, '新しいちょうせん', s.title, '', '', s.done ? '○' : '', s.genre || ''];
   }));
-  return { logs: logs, revs: revs, cha: cha };
+  return { logs: logs, revs: revs, cha: cha, insta: insta };
 }
 
 function writeTables_() {
@@ -353,6 +359,7 @@ function writeTables_() {
   table_(SH_LOG, LOG_HEADERS, t.logs);
   table_(SH_REV, REV_HEADERS, t.revs);
   table_(SH_CHA, CHA_HEADERS, t.cha);
+  table_(SH_IG, IG_HEADERS, t.insta);
 }
 
 function table_(name, heads, rows) {

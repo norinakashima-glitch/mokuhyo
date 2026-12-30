@@ -6,15 +6,22 @@
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 端末がいっぱいでも画面は動かす */ } }
 
   // 設定リンク（#u=…&k=…&c=…）で開いたときに保存する。# 以降はサーバーに送られない
-  (function () {
-    var p = new URLSearchParams(location.hash.slice(1)), u = p.get('u'), k = p.get('k'), c = p.get('c');
-    if (!u || !k) return;
+  function readLink(hash) {
+    var p = new URLSearchParams(hash), u = p.get('u'), k = p.get('k'), c = p.get('c');
+    if (!u || !k) return false;
     var old = load(K.cfg, null);
     if (!old || old.url !== u) [K.docs, K.rev, K.box].forEach(function (x) { localStorage.removeItem(x); });
     save(K.cfg, { url: u, key: k });
     if (c) localStorage.setItem('kid', c);
-    history.replaceState(null, '', location.pathname + location.search);
-  })();
+    return true;
+  }
+  // iPhone は、ホーム画面のアプリと Safari で保存場所が別になる。Safari で開いている間はリンクを残し、
+  // そのまま「ホーム画面に追加」すれば、設定ごと入るようにする（manifest があると残らないので外す）
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (readLink(location.hash.slice(1))) {
+    if (ios && !navigator.standalone) { var mf = document.querySelector('link[rel=manifest]'); if (mf) mf.remove(); }
+    else history.replaceState(null, '', location.pathname + location.search);
+  }
 
   var cfg = load(K.cfg, null), docs = load(K.docs, {}), rev = load(K.rev, 0), box = load(K.box, []);
   var subs = [], busy = null, timer = 0, ready = rev > 0, photos = {};
@@ -128,6 +135,19 @@
   };
 
   window.claude = { use: function (n) { return Promise.resolve(!cfg ? null : n === 'db' ? db : n === 'assets' ? assets : null); } };
+
+  // まだ設定がないとき：QRコードのほかに、設定リンクを貼っても入れるようにする
+  if (!cfg) {
+    var f = document.createElement('form');
+    f.style.cssText = 'max-width:480px;margin:12px auto;padding:0 16px;display:grid;gap:10px';
+    f.innerHTML = '<label for="mk-link" style="font-weight:700">設定リンクを貼る（おうちの人）</label><input id="mk-link" type="text" autocomplete="off" spellcheck="false" style="min-height:44px;font-size:16px;padding:8px 12px;border:2px solid currentColor;border-radius:12px;width:100%"><button class="on">この端末で使う</button><p role="alert" style="margin:0;font-weight:700"></p>';
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      if (readLink(f.querySelector('input').value.trim().split('#')[1] || '')) location.reload();
+      else f.querySelector('p').textContent = 'setup.html の「リンクをコピー」でコピーしたリンクを、そのまま貼ってください。';
+    };
+    document.getElementById('msg').after(f);
+  }
 
   if (cfg) {
     sync().then(function () { return sync('pull'); });   // まず今の内容を出し、そのあと読みアプリの回数をとる
